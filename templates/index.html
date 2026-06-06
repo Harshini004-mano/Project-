@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RetinalAI — Eye Disease Detection</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0"/>
+<style>
+:root {
+  --bg: #080b14; --bg2: #0d1120; --card: #111624; --border: #1e2540;
+  --accent: #4fc3f7; --accent2: #7c6af7; --text: #e8eaf6; --muted: #6b7699;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;overflow-x:hidden;}
+body::before{content:'';position:fixed;inset:0;z-index:0;
+  background-image:linear-gradient(rgba(79,195,247,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(79,195,247,.03) 1px,transparent 1px);
+  background-size:40px 40px;pointer-events:none;}
+
+/* ── INTRO ── */
+#intro-overlay{position:fixed;inset:0;z-index:10000;background:linear-gradient(135deg,#080b14,#0d1120,#131828);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity 1.5s ease-out;}
+#intro-overlay.hidden{opacity:0;pointer-events:none;}
+.intro-content{text-align:center;max-width:900px;padding:0 20px;}
+.eye-icon{font-size:100px;margin-bottom:20px;display:block;margin-left:auto;margin-right:auto;
+  background:linear-gradient(45deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  animation:eye-pulse 2s infinite ease-in-out;}
+@keyframes eye-pulse{0%,100%{transform:scale(1);filter:drop-shadow(0 0 20px var(--accent));}50%{transform:scale(1.05);filter:drop-shadow(0 0 40px var(--accent));}}
+.quote-container{position:relative;height:100px;overflow:visible;margin-bottom:30px;display:flex;align-items:center;justify-content:center;}
+.quote{position:absolute;width:100%;font-family:'Syne',sans-serif;font-size:24px;font-weight:600;color:var(--text);
+  line-height:1.4;opacity:0;transform:translateY(20px);transition:all 0.8s cubic-bezier(0.4,0,0.2,1);text-align:center;}
+.quote.active{opacity:1;transform:translateY(0);text-shadow:0 0 15px var(--accent);}
+.quote.fade-out{opacity:0;transform:translateY(-20px);}
+
+/* Disease info cards on intro */
+.disease-cards-row{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-bottom:30px;}
+.dis-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px 18px;
+  font-size:12px;font-weight:600;display:flex;align-items:center;gap:8px;cursor:default;transition:0.3s;}
+.dis-card:hover{border-color:var(--accent);transform:translateY(-3px);}
+
+#let-start-btn{background:linear-gradient(135deg,var(--accent),var(--accent2));color:white;border:none;
+  padding:16px 45px;border-radius:50px;font-family:'Syne',sans-serif;font-size:17px;font-weight:700;cursor:pointer;
+  box-shadow:0 10px 30px rgba(79,195,247,0.3);transition:all 0.4s ease;opacity:0;transform:scale(0.8);margin:0 auto;}
+#let-start-btn.show{opacity:1;transform:scale(1);display:block;}
+#let-start-btn:hover{transform:scale(1.05) translateY(-3px);box-shadow:0 15px 40px rgba(79,195,247,0.5);}
+
+/* ── AUTH SECTION ── */
+#auth-section{display:none;opacity:0;transform:translateY(30px);transition:all 0.8s ease-out;min-height:100vh;padding:20px;}
+#auth-section.show{display:flex;opacity:1;transform:translateY(0);align-items:center;justify-content:center;flex-direction:column;}
+
+/* ── DISEASE INFO PAGE ── */
+#disease-info-page{display:none;}
+.dis-info-nav{background:rgba(8,11,20,.9);backdrop-filter:blur(20px);border-bottom:1px solid var(--border);padding:14px 24px;
+  display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;}
+.logo{font-family:'Syne',sans-serif;font-size:22px;font-weight:800;color:white;}
+.logo span{color:var(--accent);}
+.disease-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(350px,1fr));gap:20px;padding:30px 24px;max-width:1200px;margin:0 auto;}
+.disease-detail-card{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:28px;cursor:pointer;transition:0.3s;position:relative;overflow:hidden;}
+.disease-detail-card::before{content:'';position:absolute;top:0;left:0;right:0;height:4px;background:linear-gradient(90deg,var(--accent),var(--accent2));}
+.disease-detail-card:hover{transform:translateY(-5px);box-shadow:0 20px 40px rgba(0,0,0,0.4);border-color:var(--accent);}
+.dis-icon-big{font-size:50px;margin-bottom:15px;display:block;}
+.dis-name{font-family:'Syne',sans-serif;font-size:22px;font-weight:800;margin-bottom:8px;}
+.dis-badge{display:inline-block;padding:4px 12px;border-radius:20px;font-size:11px;font-weight:700;margin-bottom:12px;}
+.dis-desc{font-size:13px;color:var(--muted);line-height:1.7;margin-bottom:15px;}
+.dis-symptoms{list-style:none;font-size:12px;color:var(--muted);}
+.dis-symptoms li{padding:5px 0;border-bottom:1px solid var(--border);}
+.dis-symptoms li::before{content:'→ ';color:var(--accent);}
+.back-btn{background:transparent;border:1px solid var(--border);color:var(--text);padding:10px 20px;border-radius:8px;cursor:pointer;display:flex;align-items:center;gap:8px;transition:0.3s;}
+.back-btn:hover{border-color:var(--accent);color:var(--accent);}
+.learn-btn{background:linear-gradient(135deg,var(--accent),var(--accent2));color:white;border:none;padding:10px 20px;border-radius:8px;
+  font-weight:700;font-size:12px;cursor:pointer;margin-top:15px;transition:0.3s;width:100%;}
+.learn-btn:hover{opacity:0.9;transform:translateY(-2px);}
+
+/* ── AUTH CARD ── */
+.auth-wrapper{width:100%;max-width:480px;}
+.auth-logo{text-align:center;margin-bottom:20px;}
+.auth-logo h1{font-family:'Syne',sans-serif;font-size:28px;font-weight:800;}
+.auth-logo h1 span{color:var(--accent);}
+.auth-logo p{color:var(--muted);font-size:12px;margin-top:5px;}
+.auth-card{background:var(--card);border:1px solid var(--border);border-radius:24px;overflow:hidden;
+  box-shadow:0 40px 100px rgba(0,0,0,0.5);}
+.tabs{display:flex;background:var(--bg2);border-bottom:1px solid var(--border);}
+.tab-btn{flex:1;padding:16px;border:none;background:none;color:var(--muted);font-family:'Syne',sans-serif;
+  font-weight:700;font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:0.3s;}
+.tab-btn.active{color:white;background:var(--card);border-bottom:2px solid var(--accent);}
+.tab-btn .material-symbols-rounded{font-size:18px;color:var(--accent);}
+.form-scroller{overflow-y:auto;padding:25px;max-height:70vh;}
+.form-scroller::-webkit-scrollbar{width:4px;}
+.form-scroller::-webkit-scrollbar-thumb{background:var(--border);border-radius:10px;}
+.auth-form{display:none;}
+.auth-form.active{display:block;animation:fadeUp 0.4s ease;}
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:translateY(0);}}
+.input-group{margin-bottom:16px;}
+.input-group label{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:700;color:var(--muted);margin-bottom:8px;text-transform:uppercase;}
+.input-group label .material-symbols-rounded{font-size:16px;color:var(--accent);}
+.input-group input,.input-group select{width:100%;padding:13px 14px;border-radius:10px;
+  background:rgba(255,255,255,0.03);border:1px solid var(--border);color:var(--text);outline:none;transition:0.3s;font-size:14px;}
+.input-group input:focus,.input-group select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(79,195,247,0.1);}
+.input-group select option{background:var(--bg2);}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.btn-submit{width:100%;padding:15px;border-radius:12px;border:none;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));color:white;
+  font-family:'Syne',sans-serif;font-weight:800;font-size:14px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;gap:10px;transition:0.3s;margin-top:8px;
+  box-shadow:0 8px 20px rgba(124,106,247,0.3);}
+.btn-submit:hover{transform:translateY(-2px);box-shadow:0 12px 28px rgba(124,106,247,0.4);}
+.divider{text-align:center;color:var(--muted);font-size:11px;margin:15px 0;position:relative;}
+.divider::before,.divider::after{content:'';position:absolute;top:50%;width:40%;height:1px;background:var(--border);}
+.divider::before{left:0;} .divider::after{right:0;}
+.btn-admin{width:100%;padding:13px;border-radius:10px;border:1px solid var(--border);
+  background:transparent;color:var(--muted);font-family:'Syne',sans-serif;font-weight:700;font-size:13px;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:0.3s;}
+.btn-admin:hover{border-color:var(--accent2);color:var(--accent2);}
+.alert{padding:12px;border-radius:8px;font-size:13px;margin-bottom:15px;display:none;}
+.alert.error{background:rgba(255,71,87,0.1);border:1px solid rgba(255,71,87,0.3);color:#ff6b6b;}
+.alert.success{background:rgba(46,213,115,0.1);border:1px solid rgba(46,213,115,0.3);color:#2ed573;}
+
+/* Admin diseases checkboxes */
+.check-group{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;}
+.check-item{display:flex;align-items:center;gap:6px;background:var(--bg2);border:1px solid var(--border);
+  padding:7px 12px;border-radius:8px;cursor:pointer;font-size:12px;font-weight:600;transition:0.3s;}
+.check-item:hover{border-color:var(--accent);}
+.check-item input{accent-color:var(--accent);}
+</style>
+</head>
+<body>
+
+<!-- ── INTRO OVERLAY ── -->
+<div id="intro-overlay">
+  <div class="intro-content">
+    <span class="eye-icon">👁️</span>
+    <div class="quote-container">
+      <div class="quote" id="q1">"Your eyes are the windows to your soul — protect them."</div>
+      <div class="quote" id="q2">"Early detection of eye disease can save your vision."</div>
+      <div class="quote" id="q3">"Cataracts affect millions, but timely treatment restores sight."</div>
+      <div class="quote" id="q4">"Diabetic retinopathy: Control diabetes, preserve vision."</div>
+      <div class="quote" id="q5">"Glaucoma steals vision silently — regular checkups are crucial."</div>
+      <div class="quote" id="q6">"Modern AI helps detect eye diseases before symptoms appear."</div>
+    </div>
+    <div class="disease-cards-row">
+      <div class="dis-card" onclick="showDiseaseInfo()">☁️ Cataract</div>
+      <div class="dis-card" onclick="showDiseaseInfo()">🩸 Diabetic Retinopathy</div>
+      <div class="dis-card" onclick="showDiseaseInfo()">👁 Glaucoma</div>
+      <div class="dis-card" onclick="showDiseaseInfo()">🔵 Macular Degeneration</div>
+      <div class="dis-card" onclick="showDiseaseInfo()">✅ Normal Eye</div>
+    </div>
+    <button id="let-start-btn" onclick="goToAuth()">LET'S START 🚀</button>
+  </div>
+</div>
+
+<!-- ── DISEASE INFO PAGE ── -->
+<div id="disease-info-page">
+  <nav class="dis-info-nav">
+    <div class="logo">👁️ Retinal<span>AI</span></div>
+    <button class="back-btn" onclick="backToIntro()">
+      <span class="material-symbols-rounded">arrow_back</span> Back
+    </button>
+  </nav>
+  <div class="disease-grid">
+    <div class="disease-detail-card">
+      <span class="dis-icon-big">☁️</span>
+      <div class="dis-name">Cataract</div>
+      <span class="dis-badge" style="background:rgba(236,204,104,0.15);color:#eccc68;">ABNORMAL</span>
+      <p class="dis-desc">Clouding of the eye's natural lens causing blurry, foggy vision. It's the leading cause of blindness worldwide but is highly treatable with surgery.</p>
+      <ul class="dis-symptoms">
+        <li>Blurry or cloudy vision</li><li>Sensitivity to light and glare</li>
+        <li>Fading or yellowing of colors</li><li>Night vision difficulties</li>
+        <li>Frequent changes in eyeglass prescription</li>
+      </ul>
+      <button class="learn-btn" onclick="goToAuth()">Get Diagnosed →</button>
+    </div>
+    <div class="disease-detail-card">
+      <span class="dis-icon-big">🩸</span>
+      <div class="dis-name">Diabetic Retinopathy</div>
+      <span class="dis-badge" style="background:rgba(255,71,87,0.15);color:#ff4757;">ABNORMAL</span>
+      <p class="dis-desc">Damage to retinal blood vessels caused by high blood sugar. It's the leading cause of vision loss in working-age adults with diabetes.</p>
+      <ul class="dis-symptoms">
+        <li>Spots or floaters in vision</li><li>Blurred vision</li>
+        <li>Dark or empty areas in vision</li><li>Poor night vision</li>
+        <li>Sudden vision loss</li>
+      </ul>
+      <button class="learn-btn" onclick="goToAuth()">Get Diagnosed →</button>
+    </div>
+    <div class="disease-detail-card">
+      <span class="dis-icon-big">👁</span>
+      <div class="dis-name">Glaucoma</div>
+      <span class="dis-badge" style="background:rgba(255,165,2,0.15);color:#ffa502;">ABNORMAL</span>
+      <p class="dis-desc">A group of eye conditions that damage the optic nerve due to elevated intraocular pressure. Often called the "silent thief of sight".</p>
+      <ul class="dis-symptoms">
+        <li>Gradual loss of peripheral vision</li><li>Tunnel vision in advanced stages</li>
+        <li>Severe eye pain</li><li>Nausea and vomiting</li>
+        <li>Halos around lights</li>
+      </ul>
+      <button class="learn-btn" onclick="goToAuth()">Get Diagnosed →</button>
+    </div>
+    <div class="disease-detail-card">
+      <span class="dis-icon-big">🔵</span>
+      <div class="dis-name">Macular Degeneration</div>
+      <span class="dis-badge" style="background:rgba(79,195,247,0.15);color:#4fc3f7;">ABNORMAL</span>
+      <p class="dis-desc">Age-related deterioration of the macula — the central part of the retina. It causes loss of central vision needed for reading, driving, and recognizing faces.</p>
+      <ul class="dis-symptoms">
+        <li>Blurred central vision</li><li>Straight lines appearing wavy</li>
+        <li>Difficulty reading fine print</li><li>Dark spots in central vision</li>
+        <li>Reduced intensity of colors</li>
+      </ul>
+      <button class="learn-btn" onclick="goToAuth()">Get Diagnosed →</button>
+    </div>
+    <div class="disease-detail-card">
+      <span class="dis-icon-big">✅</span>
+      <div class="dis-name">Normal Eye</div>
+      <span class="dis-badge" style="background:rgba(46,213,115,0.15);color:#2ed573;">HEALTHY</span>
+      <p class="dis-desc">A healthy retina with no signs of disease. The fundus shows normal vasculature, optic disc, and macula with no pathological changes.</p>
+      <ul class="dis-symptoms">
+        <li>Clear and sharp vision</li><li>Normal color perception</li>
+        <li>Full peripheral vision</li><li>Normal eye pressure</li>
+        <li>No floaters or flashes</li>
+      </ul>
+      <button class="learn-btn" onclick="goToAuth()">Start Screening →</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── AUTH SECTION ── -->
+<div id="auth-section">
+  <div class="auth-wrapper">
+    <div class="auth-logo">
+      <h1>👁️ Retinal<span>AI</span></h1>
+      <p>Advanced Neural Ophthalmic Diagnostics</p>
+    </div>
+    <div class="auth-card">
+      <div class="tabs">
+        <button class="tab-btn active" id="tab-login" onclick="switchTab('login')">
+          <span class="material-symbols-rounded">login</span> LOGIN
+        </button>
+        <button class="tab-btn" id="tab-register" onclick="switchTab('register')">
+          <span class="material-symbols-rounded">person_add</span> REGISTER
+        </button>
+      </div>
+      <div class="form-scroller">
+        <div id="alert-box" class="alert"></div>
+
+        <!-- LOGIN FORM -->
+        <form id="login-form" class="auth-form active" onsubmit="doLogin(event)">
+          <div class="input-group">
+            <label><span class="material-symbols-rounded">person</span> Username</label>
+            <input type="text" id="log-user" placeholder="Enter your username" required>
+          </div>
+          <div class="input-group">
+            <label><span class="material-symbols-rounded">lock</span> Password</label>
+            <input type="password" id="log-pass" placeholder="••••••••" required>
+          </div>
+          <button type="submit" class="btn-submit">
+            <span class="material-symbols-rounded">arrow_forward</span> ACCESS DASHBOARD
+          </button>
+          <div class="divider">OR</div>
+          <button type="button" class="btn-admin" onclick="switchTab('admin-login')">
+            <span class="material-symbols-rounded">admin_panel_settings</span> Admin Login
+          </button>
+        </form>
+
+        <!-- REGISTER FORM -->
+        <form id="register-form" class="auth-form" onsubmit="doRegister(event)">
+          <div class="input-group">
+            <label><span class="material-symbols-rounded">badge</span> Full Name</label>
+            <input type="text" id="reg-name" placeholder="Enter your full name" required>
+          </div>
+          <div class="grid-2">
+            <div class="input-group">
+              <label><span class="material-symbols-rounded">calendar_today</span> Age</label>
+              <input type="number" id="reg-age" placeholder="Age" min="1" max="120">
+            </div>
+            <div class="input-group">
+              <label><span class="material-symbols-rounded">wc</span> Gender</label>
+              <select id="reg-gender">
+                <option value="">Select</option>
+                <option>Male</option><option>Female</option><option>Other</option>
+              </select>
+            </div>
+          </div>
+          <div class="input-group">
+            <label><span class="material-symbols-rounded">mail</span> Email</label>
+            <input type="email" id="reg-email" placeholder="mail@example.com">
+          </div>
+          <div class="input-group">
+            <label><span class="material-symbols-rounded">call</span> Phone</label>
+            <input type="tel" id="reg-phone" placeholder="Phone number">
+          </div>
+          <div class="input-group">
+            <label><span class="material-symbols-rounded">home</span> Address</label>
+            <input type="text" id="reg-address" placeholder="Residential address">
+          </div>
+          <div class="input-group">
+            <label><span class="material-symbols-rounded">person</span> Username</label>
+            <input type="text" id="reg-user" placeholder="Choose a username" required>
+          </div>
+          <div class="grid-2">
+            <div class="input-group">
+              <label><span class="material-symbols-rounded">key</span> Password</label>
+              <input type="password" id="reg-pass" placeholder="Password" required>
+            </div>
+            <div class="input-group">
+              <label><span class="material-symbols-rounded">key</span> Confirm</label>
+              <input type="password" id="reg-confirm" placeholder="Confirm" required>
+            </div>
+          </div>
+          <button type="submit" class="btn-submit">
+            <span class="material-symbols-rounded">verified_user</span> CREATE ACCOUNT
+          </button>
+        </form>
+
+        <!-- ADMIN LOGIN FORM -->
+        <form id="admin-login-form" class="auth-form" onsubmit="doAdminLogin(event)">
+          <div style="text-align:center;margin-bottom:15px;font-size:13px;color:var(--accent2);font-weight:700;">
+            🛡️ Admin Access Portal
+          </div>
+          <div class="input-group">
+            <label><span class="material-symbols-rounded">admin_panel_settings</span> Admin Username</label>
+            <input type="text" id="adm-user" placeholder="Admin username" required>
+          </div>
+          <div class="input-group">
+            <label><span class="material-symbols-rounded">lock</span> Admin Password</label>
+            <input type="password" id="adm-pass" placeholder="••••••••" required>
+          </div>
+          <button type="submit" class="btn-submit" style="background:linear-gradient(135deg,#7c6af7,#ff4757);">
+            <span class="material-symbols-rounded">shield</span> ADMIN LOGIN
+          </button>
+          <div class="divider">OR</div>
+          <button type="button" class="btn-admin" onclick="switchTab('admin-register')">
+            <span class="material-symbols-rounded">person_add</span> Register as Admin
+          </button>
+          <div class="divider">BACK TO</div>
+          <button type="button" class="btn-admin" onclick="switchTab('login')">
+            <span class="material-symbols-rounded">person</span> Patient Login
+          </button>
+        </form>
+
+        <!-- ADMIN REGISTER FORM -->
+        <form id="admin-register-form" class="auth-form" onsubmit="doAdminRegister(event)">
+          <div style="text-align:center;margin-bottom:15px;font-size:13px;color:var(--accent2);font-weight:700;">
+            🛡️ Admin Registration
+          </div>
+          <div class="input-group">
+            <label><span class="material-symbols-rounded">badge</span> Admin Name</label>
+            <input type="text" id="areg-name" placeholder="Full name" required>
+          </div>
+          <div class="grid-2">
+            <div class="input-group">
+              <label><span class="material-symbols-rounded">person</span> Username</label>
+              <input type="text" id="areg-user" placeholder="Username" required>
+            </div>
+            <div class="input-group">
+              <label><span class="material-symbols-rounded">key</span> Password</label>
+              <input type="password" id="areg-pass" placeholder="Password" required>
+            </div>
+          </div>
+          <div class="input-group">
+            <label><span class="material-symbols-rounded">visibility</span> Diseases to Monitor</label>
+            <div class="check-group">
+              <label class="check-item"><input type="checkbox" name="dis" value="cataract"> ☁️ Cataract</label>
+              <label class="check-item"><input type="checkbox" name="dis" value="diabetic_retinopathy"> 🩸 Diabetic</label>
+              <label class="check-item"><input type="checkbox" name="dis" value="glaucoma"> 👁 Glaucoma</label>
+              <label class="check-item"><input type="checkbox" name="dis" value="macular_degeneration"> 🔵 Macular</label>
+              <label class="check-item"><input type="checkbox" name="dis" value="normal"> ✅ Normal</label>
+            </div>
+          </div>
+          <button type="submit" class="btn-submit" style="background:linear-gradient(135deg,#7c6af7,#ff4757);">
+            <span class="material-symbols-rounded">admin_panel_settings</span> REGISTER ADMIN
+          </button>
+          <div class="divider">BACK TO</div>
+          <button type="button" class="btn-admin" onclick="switchTab('admin-login')">
+            <span class="material-symbols-rounded">arrow_back</span> Admin Login
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── INTRO ANIMATION ──
+let qIdx = 0;
+const quotes = document.querySelectorAll('.quote');
+
+function showNextQuote() {
+  if (qIdx > 0) {
+    quotes[qIdx-1].classList.remove('active');
+    quotes[qIdx-1].classList.add('fade-out');
+  }
+  if (qIdx < quotes.length) {
+    quotes[qIdx].classList.add('active');
+    qIdx++;
+    setTimeout(showNextQuote, 1200);
+  } else {
+    setTimeout(() => document.getElementById('let-start-btn').classList.add('show'), 400);
+  }
+}
+setTimeout(showNextQuote, 800);
+
+function showDiseaseInfo() {
+  document.getElementById('intro-overlay').classList.add('hidden');
+  setTimeout(() => {
+    document.getElementById('disease-info-page').style.display = 'block';
+  }, 500);
+}
+
+function backToIntro() {
+  document.getElementById('disease-info-page').style.display = 'none';
+  document.getElementById('intro-overlay').style.opacity = '1';
+  document.getElementById('intro-overlay').style.pointerEvents = 'auto';
+  document.getElementById('intro-overlay').classList.remove('hidden');
+}
+
+function goToAuth() {
+  document.getElementById('intro-overlay').classList.add('hidden');
+  document.getElementById('disease-info-page').style.display = 'none';
+  const auth = document.getElementById('auth-section');
+  setTimeout(() => {
+    auth.style.display = 'flex';
+    setTimeout(() => auth.classList.add('show'), 50);
+  }, 500);
+}
+
+// ── TAB SWITCHING ──
+function switchTab(type) {
+  document.querySelectorAll('.auth-form').forEach(f => f.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(type + '-form').classList.add('active');
+  // Highlight correct tab button
+  if (type === 'login') document.getElementById('tab-login').classList.add('active');
+  else if (type === 'register') document.getElementById('tab-register').classList.add('active');
+  showAlert('', '');
+}
+
+function showAlert(msg, type) {
+  const el = document.getElementById('alert-box');
+  el.textContent = msg;
+  el.className = 'alert ' + (type || '');
+  el.style.display = msg ? 'block' : 'none';
+}
+
+// ── PATIENT REGISTER ──
+async function doRegister(e) {
+  e.preventDefault();
+  const pass = document.getElementById('reg-pass').value;
+  if (pass !== document.getElementById('reg-confirm').value) {
+    return showAlert('Passwords do not match!', 'error');
+  }
+  const data = {
+    name: document.getElementById('reg-name').value,
+    username: document.getElementById('reg-user').value.trim(),
+    password: pass,
+    age: document.getElementById('reg-age').value,
+    gender: document.getElementById('reg-gender').value,
+    email: document.getElementById('reg-email').value,
+    phone: document.getElementById('reg-phone').value,
+    address: document.getElementById('reg-address').value
+  };
+  try {
+    const res = await fetch('/api/register', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(data) });
+    const json = await res.json();
+    if (json.success) {
+      showAlert('✅ Registered successfully! Please login.', 'success');
+      setTimeout(() => switchTab('login'), 1500);
+    } else showAlert(json.error || 'Registration failed', 'error');
+  } catch { showAlert('Server error! Try again.', 'error'); }
+}
+
+// ── PATIENT LOGIN ──
+async function doLogin(e) {
+  e.preventDefault();
+  const data = { username: document.getElementById('log-user').value.trim(), password: document.getElementById('log-pass').value };
+  try {
+    const res = await fetch('/api/login', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(data) });
+    const json = await res.json();
+    if (json.success) {
+      localStorage.setItem('patient_data', JSON.stringify(json.user));
+      localStorage.setItem('role', 'patient');
+      window.location.href = '/dashboard';
+    } else showAlert(json.error || 'Login failed', 'error');
+  } catch { showAlert('Server error!', 'error'); }
+}
+
+// ── ADMIN REGISTER ──
+async function doAdminRegister(e) {
+  e.preventDefault();
+  const diseases = [...document.querySelectorAll('input[name="dis"]:checked')].map(cb => cb.value);
+  const data = {
+    name: document.getElementById('areg-name').value,
+    username: document.getElementById('areg-user').value.trim(),
+    password: document.getElementById('areg-pass').value,
+    diseases
+  };
+  try {
+    const res = await fetch('/api/admin/register', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(data) });
+    const json = await res.json();
+    if (json.success) {
+      showAlert('✅ Admin registered! Please login.', 'success');
+      setTimeout(() => switchTab('admin-login'), 1500);
+    } else showAlert(json.error || 'Failed', 'error');
+  } catch { showAlert('Server error!', 'error'); }
+}
+
+// ── ADMIN LOGIN ──
+async function doAdminLogin(e) {
+  e.preventDefault();
+  const data = { username: document.getElementById('adm-user').value.trim(), password: document.getElementById('adm-pass').value };
+  try {
+    const res = await fetch('/api/admin/login', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(data) });
+    const json = await res.json();
+    if (json.success) {
+      localStorage.setItem('admin_data', JSON.stringify(json.admin));
+      localStorage.setItem('role', 'admin');
+      window.location.href = '/admin';
+    } else showAlert(json.error || 'Invalid admin credentials', 'error');
+  } catch { showAlert('Server error!', 'error'); }
+}
+</script>
+</body>
+</html>
